@@ -8,3 +8,4 @@ authors:
 version: 0.1.0
 license: CC-BY-SA-4.0
 abstract: "Initial architecture documentation; no executable implementation. Future source code is intended to use AGPL-3.0-only."
+doi: 10.5281/zenodo.25078280

@@ -17,3 +17,9 @@
 Разработен със съдействието на ChatGPT (OpenAI).
 
 Виж [AUTHORS.md](AUTHORS.md) и [CITATION.cff](CITATION.cff).
+
+## Научна публикация
+
+Zenodo: https://doi.org/10.5281/zenodo.25078280
+
+DOI: 10.5281/zenodo.25078280

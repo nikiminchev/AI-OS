@@ -15,3 +15,9 @@ Author and project initiator: Nikolay Marinov Minchev.
 Developed with the assistance of ChatGPT (OpenAI).
 
 See [AUTHORS.md](AUTHORS.md) and [CITATION.cff](CITATION.cff).
+
+## Scientific publication
+
+Zenodo: https://doi.org/10.5281/zenodo.25078280
+
+DOI: 10.5281/zenodo.25078280
