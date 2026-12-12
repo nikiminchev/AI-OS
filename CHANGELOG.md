@@ -2,6 +2,8 @@
 
 ## 0.2.0 — 2026-12-12
 
+- Removed personal identification information from AUTHORS.md for privacy. / Премахнати лични идентификационни данни от AUTHORS.md с цел поверителност.
+
 - Extended versioned filesystem architecture. / Разширена архитектура на версионната файлова система.
 - Separated evaluation, modification and presentation histories and ordering. / Разграничени оценяване, изменения и ред на представяне.
 - Added persistent resource identity and versioned evaluation policies. / Добавени постоянна идентичност на ресурсите и версионни политики за оценяване.
