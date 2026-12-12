@@ -13,3 +13,20 @@ A versioned filesystem is an architectural direction of AI OS. It is also refere
 Storage semantics, threat model, interfaces and implementation choices remain open. / Семантиката на съхранението, моделът на заплахите, интерфейсите и реализацията остават отворени.
 
 Detailed proposed requirements and tests / Подробни предложени изисквания и тестове: [FILESYSTEM.md](FILESYSTEM.md).
+
+
+## Approved architectural principle / Одобрен архитектурен принцип
+
+Independence of user interaction from operating-system multitasking.
+
+Независимост на потребителското взаимодействие от многозадачността на операционната система.
+
+Single-task, multitasking and hybrid interaction modes are equally valid. The user may freely choose and change the mode. Hybrid interaction permits one active user task alongside authorized background tasks.
+
+Еднозадачният, многозадачният и хибридният режим на взаимодействие са равноправни. Потребителят свободно избира и променя режима. Хибридният режим допуска една активна потребителска задача наред с разрешени фонови задачи.
+
+## Project independence / Самостоятелност на проектите
+
+AI-OS, Chat-first UI and AI-first-OS remain independent projects. Architectural interoperability does not imply project identity or mandatory dependence.
+
+ИИОС, ЮИ (Chat-first UI) и AI-first-OS остават самостоятелни проекти. Архитектурната съвместимост не означава идентичност или задължителна зависимост между проектите.

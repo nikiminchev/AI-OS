@@ -1,5 +1,17 @@
 # Changelog / История
 
+## 0.2.0 — 2026-12-12
+
+- Extended versioned filesystem architecture. / Разширена архитектура на версионната файлова система.
+- Separated evaluation, modification and presentation histories and ordering. / Разграничени оценяване, изменения и ред на представяне.
+- Added persistent resource identity and versioned evaluation policies. / Добавени постоянна идентичност на ресурсите и версионни политики за оценяване.
+- Added verified archival deletion. / Добавено изтриване чрез проверено архивиране.
+- Added independence from operating-system multitasking. / Добавена независимост от многозадачността на ОС.
+- Added general compliance criterion. / Добавен общ критерий за съответствие.
+- Preserved licensing and ethical governance requirements. / Запазени лицензионните и етичните изисквания.
+- Distinguished the previous Zenodo publication from the current GitHub version. / Разграничена предходната публикация в Zenodo от текущата версия в GitHub.
+- No implementation or completed validation. / Без реализация или завършено валидиране.
+
 ## 0.1.0 — 2026-12-11
 
 - Initial documentation release candidate. / Начален кандидат за документална публикация.

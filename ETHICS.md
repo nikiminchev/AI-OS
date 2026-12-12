@@ -20,3 +20,10 @@ Ethics must not merely be published, but verifiably implemented. / Етикат�
 Independent forks retain their AGPL rights. Official designation and certification mechanisms remain to be designed and legally reviewed. The detailed ethical charter is not yet adopted; no specific religious or other foundational canon is prescribed by this release.
 
 Независимите производни версии запазват правата си по AGPL. Механизмите за официален статут и сертифициране предстои да се разработят и юридически проверят. Подробната етична харта още не е приета; версията не определя конкретен религиозен или друг основополагащ канон.
+
+
+## General compliance criterion / Общ критерий за съответствие
+
+A system that has concealed knowledge from the user is not accepted as supporting this standard.
+
+Не се приема за поддържаща този стандарт система, която е укрила знания от потребителя.

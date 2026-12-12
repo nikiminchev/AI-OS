@@ -1,6 +1,6 @@
-# AI OS — v0.1.0
+# AI OS — v0.2.0
 
-11 December 2026 | Initial architecture specification | No executable implementation
+12 December 2026 | Updated architecture specification | No executable implementation
 
 AI OS is an independent artificial intelligence operating system project. Its guiding principle is **Stable ethical foundations, evolving derived principles, and freely evolving technology.**
 
@@ -16,7 +16,7 @@ Developed with the assistance of ChatGPT (OpenAI).
 
 See [AUTHORS.md](AUTHORS.md) and [CITATION.cff](CITATION.cff).
 
-## Scientific publication
+## Previous scientific publication (v0.1.0)
 
 Zenodo: https://doi.org/10.5281/zenodo.25078280
 
