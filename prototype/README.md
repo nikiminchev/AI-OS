@@ -1,0 +1,93 @@
+# AI-OS prototype (v0.0.1) — versioned filesystem with typed egress gates
+
+Prototype of FILESYSTEM.md, running as plain userland services (no kernel
+changes). Verified on Fedora + XFCE.
+
+## Components
+
+- `aios-record` — typed entry gate: type `a` (public) and `b` (personal) are
+  recorded into the chain; type `c` (ambiguous/undeclared) is **DENIED**,
+  fail-closed, and the attempt is logged in `rejections.log`.
+- `aios-verify` — recomputes the whole hash chain (seq order, prev_hash,
+  content hash, head) and detects tampering.
+- `aios-export` — egress gate: type `a` free pass; type `b` only with an
+  explicitly declared existing destination; a nonexistent destination is
+  always refused; every export is logged in `export-permits.log`.
+- `aios-get` — retrieves an artifact; blobs are decrypted and SHA-256-verified
+  against the artifact reference (a substituted blob is refused).
+- `aios-list` — readable chain overview (seq, type, storage, time, origin,
+  title) with filters.
+- `aios-dialog` — records a conversational exchange (human turn + AI answer +
+  model identity/version) as an artifact.
+- `aios-thunar-record` — XFCE/Thunar custom action helper with a type
+  selection dialog; personal (`b`) is the default, public (`a`) is a
+  deliberate opt-in.
+
+## Install
+
+```bash
+mkdir -p ~/aios && cp aios-* ~/aios/ && chmod +x ~/aios/aios-*
+~/aios/aios-record a "Genesis artifact" "AI-OS prototype v0.0.1" <<<"Chain starts here."
+~/aios/aios-verify
+```
+
+Requires: bash, jq, sha256sum (coreutils); optional: gpg (blob encryption),
+zenity (Thunar integration). On Fedora: `sudo dnf install jq gpg zenity`.
+
+## Layout
+
+- `~/aios/chain/` — one JSON file per artifact, named `<seq>-<short-hash>.json`.
+- `~/aios/chain/state.json` — head of the hash chain (last seq + hash).
+- `~/aios/blobs/` — content-addressed blob store (`<sha256>` or `<sha256>.gpg`).
+- `~/aios/rejections.log` — audit log of denied (type c) record attempts.
+- `~/aios/export-permits.log` — audit log of every export.
+
+## Artifact schema
+
+```json
+{
+  "seq": 1,
+  "type": "a|b",
+  "title": "...",
+  "content": "... | @blob:<sha256>",
+  "blob": { "sha256": "...", "size_bytes": 123, "encrypted": false },
+  "origin": "declared-origin (model/person/tool)",
+  "prev_hash": "...",
+  "hash": "sha256(canonical json without hash field)",
+  "recorded_at": "ISO-8601 UTC"
+}
+```
+
+## Gate semantics (fail-closed)
+
+- type `a` (public/dedicated) → recorded, free to replicate.
+- type `b` (personal/unpublished) → recorded locally; blobs optionally
+  GPG-encrypted; requires a declared destination on any export.
+- type `c` (ambiguous/undeclared) → **DENIED**, never recorded; the attempt
+  itself is logged (audit requires the history).
+- Content policy: text ≤ 64 KB, no null bytes, valid UTF-8 → stored inline;
+  anything larger or binary → stored as a SHA-256-referenced blob.
+- The chain state is guarded: a corrupt `state.json` is refused loudly
+  instead of being written through.
+
+## Thunar integration (XFCE)
+
+Custom action: command `/home/<user>/aios/aios-thunar-record %f`,
+file pattern `*`, appears for "Other files".
+
+## Usage
+
+```bash
+~/aios/aios-record <a|b|c> <title> <origin> [content-file|-]
+echo "text" | ~/aios/aios-record a "Title" "origin" -
+~/aios/aios-verify
+~/aios/aios-list [a|b|seq]
+~/aios/aios-get <seq> [destination]
+~/aios/aios-export <seq|all> <existing-destination>
+~/aios/aios-dialog <a|b> <human-turn-file|-> <ai-answer-file> <model-identity> [title]
+```
+
+## License
+
+© European Union (2026). Code: AGPL-3.0-only; documentation: CC BY-SA 4.0.
+See [LICENSE.md](../LICENSE.md).

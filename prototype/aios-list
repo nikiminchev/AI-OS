@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# aios-list — readable overview of the AI-OS chain.
+# Usage: aios-list [filter]
+#   filter: "a" | "b" | "c" | seq number | (empty = all)
+set -euo pipefail
+AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
+CHAIN="$AIOS_DIR/chain"
+[ -d "$CHAIN" ] || { echo "no chain at $CHAIN"; exit 1; }
+
+printf '%-4s %-3s %-8s %-20s %-24s %s\n' "SEQ" "TYP" "STORAGE" "RECORDED_AT" "ORIGIN" "TITLE"
+FILES=$(ls "$CHAIN" | grep -E '^[0-9]+-[0-9a-f]{12}\.json$' | sort -t- -k1 -n)
+[ -n "$FILES" ] || { echo "(chain is empty)"; exit 0; }
+
+for f in $FILES; do
+  SEQ=$(jq -r .seq "$CHAIN/$f")
+  TYPE=$(jq -r .type "$CHAIN/$f")
+  ORIGIN=$(jq -r .origin "$CHAIN/$f")
+  TITLE=$(jq -r .title "$CHAIN/$f")
+  AT=$(jq -r .recorded_at "$CHAIN/$f")
+  if [ "$(jq -r 'if .blob then "blob" else "inline" end' "$CHAIN/$f")" = "blob" ]; then
+    ENC=$(jq -r '.blob.encrypted' "$CHAIN/$f")
+    [ "$ENC" = "true" ] && STORE="blob+enc" || STORE="blob"
+  else
+    STORE="inline"
+  fi
+  FILTER="${1:-}"
+  [ -z "$FILTER" ] || case "$FILTER" in
+    a|b) [ "$TYPE" = "$FILTER" ] || continue ;;
+    "$SEQ") ;;
+    *) continue ;;
+  esac
+  printf '%-4s %-3s %-8s %-20s %-24s %s\n' "$SEQ" "$TYPE" "$STORE" "$AT" "$ORIGIN" "$TITLE"
+done

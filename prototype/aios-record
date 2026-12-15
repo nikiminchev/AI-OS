@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# aios-record — record one artifact into the AI-OS versioned chain, via the typed gate.
+# Usage: aios-record <type a|b|c> <title> <origin> [content-file|- for stdin]
+#
+# Content policy:
+#   - text files up to 64 KB without null bytes, valid UTF-8 -> stored inline.
+#   - anything larger or binary -> stored as a blob in ~/aios/blobs/<sha256>.
+#   - type b (personal) blobs are GPG-encrypted when a key is available
+#     (env AIOS_GPG_RECIPIENT or your first secret key); type a stays plaintext.
+set -euo pipefail
+AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
+CHAIN="$AIOS_DIR/chain"
+BLOBS="$AIOS_DIR/blobs"
+STATE="$CHAIN/state.json"
+REJ="$AIOS_DIR/rejections.log"
+MAX_INLINE=65536
+
+die() { echo "aios-record: $*" >&2; exit 1; }
+
+TYPE="${1:-}"; TITLE="${2:-}"; ORIGIN="${3:-}"; SRC="${4:--}"
+[ -n "$TYPE" ] && [ -n "$TITLE" ] && [ -n "$ORIGIN" ] || die "usage: aios-record <a|b|c> <title> <origin> [content-file|-]"
+
+case "$TYPE" in
+  a|b) ;;
+  c)
+    # Fail-closed: ambiguous = action denied. Log the attempt for audit.
+    mkdir -p "$AIOS_DIR"
+    printf '%s DENIED type=c title=%s\n' "$(date -u +%FT%TZ)" "$TITLE" >> "$REJ"
+    die "type 'c' (ambiguous/undeclared) — action DENIED (fail-closed). Attempt logged."
+    ;;
+  *) die "invalid type '$TYPE' (must be a, b, or c)" ;;
+esac
+
+mkdir -p "$CHAIN" "$BLOBS"
+[ -f "$STATE" ] || printf '{"seq":0,"head":"%s"}' "GENESIS" > "$STATE"
+
+# Guard against a corrupt chain state: refuse loudly instead of writing garbage.
+jq -e . "$STATE" >/dev/null 2>&1 || die "state.json is not valid JSON — inspect $STATE before recording"
+PREV_HASH=$(jq -r .head "$STATE")
+[ "$PREV_HASH" != "null" ] || die "state.json has no head — chain state corrupt; inspect $STATE"
+CUR_SEQ=$(jq -r .seq "$STATE")
+SEQ=$((CUR_SEQ + 1))
+
+# Normalize the content source into a file path.
+IS_TMP=0
+if [ "$SRC" = "-" ]; then
+  SRC=$(mktemp); IS_TMP=1
+  cat > "$SRC"
+fi
+[ -f "$SRC" ] || die "content file '$SRC' not found"
+trap '[ "$IS_TMP" = 1 ] && rm -f "$SRC"' EXIT
+
+SIZE=$(stat -c%s "$SRC")
+
+IS_INLINE=1
+if [ "$SIZE" -le "$MAX_INLINE" ] \
+   && LC_ALL=C tr -d '\0' < "$SRC" | cmp -s - "$SRC" \
+   && iconv -f UTF-8 -t UTF-8 "$SRC" >/dev/null 2>&1; then
+  IS_INLINE=1
+else
+  IS_INLINE=0
+fi
+
+# Resolve GPG encryption for personal (type b) blobs.
+ENCRYPTED=false
+GPG_R=""
+if [ "$TYPE" = "b" ] && [ "$IS_INLINE" = 0 ] && command -v gpg >/dev/null 2>&1; then
+  if [ -n "${AIOS_GPG_RECIPIENT:-}" ]; then
+    GPG_R="$AIOS_GPG_RECIPIENT"
+  else
+    GPG_R=$(gpg --list-secret-keys --with-colons 2>/dev/null | awk -F: '/^fpr/{print $10; exit}' || true)
+  fi
+  if [ -n "$GPG_R" ]; then
+    ENCRYPTED=true
+  else
+    echo "aios-record: warning: no GPG secret key found — personal blob stored UNENCRYPTED." >&2
+    echo "  create a key:  gpg --quick-generate-key \"nikolay\" default default never" >&2
+  fi
+fi
+
+if [ "$IS_INLINE" = 1 ]; then
+  BODY=$(jq -cn --argjson seq "$SEQ" --arg type "$TYPE" --arg title "$TITLE" \
+    --rawfile content "$SRC" --arg origin "$ORIGIN" --arg prev "$PREV_HASH" \
+    --arg at "$(date -u +%FT%TZ)" \
+    '{seq:$seq,type:$type,title:$title,content:$content,origin:$origin,prev_hash:$prev,recorded_at:$at}')
+else
+  BSHA=$(sha256sum "$SRC" | cut -d' ' -f1)
+  if [ "$ENCRYPTED" = true ]; then
+    gpg --batch --yes --trust-model always --encrypt --recipient "$GPG_R" \
+      --output "$BLOBS/$BSHA.gpg" "$SRC"
+  else
+    cp "$SRC" "$BLOBS/$BSHA"
+  fi
+  BODY=$(jq -cn --argjson seq "$SEQ" --arg type "$TYPE" --arg title "$TITLE" \
+    --arg origin "$ORIGIN" --arg prev "$PREV_HASH" --arg at "$(date -u +%FT%TZ)" \
+    --arg bsha "$BSHA" --argjson bsize "$SIZE" --argjson enc "$ENCRYPTED" \
+    '{seq:$seq,type:$type,title:$title,content:("@blob:"+$bsha),blob:{sha256:$bsha,size_bytes:$bsize,encrypted:$enc},origin:$origin,prev_hash:$prev,recorded_at:$at}')
+fi
+
+HASH=$(printf '%s' "$BODY" | sha256sum | cut -d' ' -f1)
+
+printf '%s\n' "$BODY" | jq --arg h "$HASH" '. + {hash:$h}' \
+  > "$CHAIN/$SEQ-${HASH:0:12}.json"
+
+printf '{"seq":%d,"head":"%s"}\n' "$SEQ" "$HASH" > "$STATE"
+
+if [ "$IS_INLINE" = 1 ]; then
+  echo "recorded: seq=$SEQ type=$TYPE hash=${HASH:0:12} (inline, ${SIZE}B) -> $CHAIN/$SEQ-${HASH:0:12}.json"
+else
+  echo "recorded: seq=$SEQ type=$TYPE hash=${HASH:0:12} (blob $BSHA, ${SIZE}B, encrypted=$ENCRYPTED) -> $CHAIN/$SEQ-${HASH:0:12}.json"
+fi

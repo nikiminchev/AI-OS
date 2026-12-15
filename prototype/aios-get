@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# aios-get — read an artifact's blob content back out of the AI-OS chain.
+# Verifies the sha256 of the decrypted content against the artifact reference.
+#
+# Usage: aios-get <seq> [destination-file]
+#   - inline artifacts: content is printed to stdout (or written to destination)
+#   - blob artifacts: the blob is fetched (decrypted if needed) and verified
+set -euo pipefail
+AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
+CHAIN="$AIOS_DIR/chain"
+BLOBS="$AIOS_DIR/blobs"
+
+die() { echo "aios-get: $*" >&2; exit 1; }
+
+SEL="${1:-}"; DEST="${2:-}"
+[ -n "$SEL" ] || die "usage: aios-get <seq> [destination-file]"
+[ -d "$CHAIN" ] || die "no chain at $CHAIN"
+
+f=$(ls "$CHAIN" | grep -E "^$SEL-[0-9a-f]{12}\.json$" || true)
+[ -n "$f" ] || die "no artifact with seq=$SEL"
+
+ART="$CHAIN/$f"
+EXPECTED=$(jq -r '.blob.sha256 // empty' "$ART")
+
+if [ -z "$EXPECTED" ]; then
+  # inline content
+  if [ -n "$DEST" ]; then jq -r '.content' "$ART" > "$DEST"; else jq -r '.content' "$ART"; fi
+  exit 0
+fi
+
+# blob content
+if [ -f "$BLOBS/$EXPECTED.gpg" ]; then
+  CMD="gpg --batch --yes --decrypt"
+  SRC="$BLOBS/$EXPECTED.gpg"
+elif [ -f "$BLOBS/$EXPECTED" ]; then
+  CMD="cat"
+  SRC="$BLOBS/$EXPECTED"
+else
+  die "blob $EXPECTED not found in $BLOBS (chain references a missing blob)"
+fi
+
+TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
+$CMD "$SRC" > "$TMP"
+
+GOT=$(sha256sum "$TMP" | cut -d' ' -f1)
+[ "$GOT" = "$EXPECTED" ] || die "hash mismatch: blob content does not match the artifact reference (expected $EXPECTED, got $GOT)"
+
+if [ -n "$DEST" ]; then
+  cp "$TMP" "$DEST"
+  echo "retrieved: seq=$SEL -> $DEST (sha256 verified)" >&2
+else
+  cat "$TMP"
+fi

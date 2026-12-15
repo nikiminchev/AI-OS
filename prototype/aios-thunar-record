@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# aios-thunar-record — Thunar custom action helper: record the selected file
+# into the AI-OS chain via the typed gate, with a small dialog (zenity).
+#
+# Thunar custom action settings:
+#   Name:        Запиши в AI-OS
+#   Description: Записва избрания файл като артефакт в AI-OS веригата
+#   Command:     /home/nikolay/aios/aios-thunar-record %f
+#   File pattern: *
+#   Appears if:  [x] Other files
+set -euo pipefail
+AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
+RECORD="$AIOS_DIR/aios-record"
+FILE="${1:-}"
+
+[ -n "$FILE" ] && [ -f "$FILE" ] || { zenity --error --title="AI-OS" --text="Не е избран файл." 2>/dev/null; exit 1; }
+[ -x "$RECORD" ] || { zenity --error --title="AI-OS" --text="Липсва $RECORD." 2>/dev/null; exit 1; }
+
+# Dialog: choose artifact type. Default = b (personal) — the safe choice;
+# public (a) is a deliberate opt-in. "c" is offered on purpose: it exercises
+# the fail-closed path — the record is DENIED and logged in rejections.log.
+ANS=$(zenity --list --title="AI-OS: запис на артефакт" \
+  --text="Файл: $(basename "$FILE")
+
+Избери тип на артефакта:" \
+  --radiolist \
+  --column="Избор" --column="Тип" --column="Значение" \
+  FALSE "a" "Публичен/посветен (свободна репликация)" \
+  TRUE  "b" "Личен/непубликуван (само локален запис)" \
+  FALSE "c" "Неясен/недеклариран (ОТКАЗАН — fail-closed)" \
+  --print-column=2 --height=260 2>/dev/null) || exit 0
+
+[ -n "$ANS" ] || exit 0
+
+ORIGIN=$(zenity --entry --title="AI-OS: произход" \
+  --text="Деклариран произход (задължително):
+например: nikolay / ChatGPT / Vibe-GLM ..." \
+  --entry-text="nikolay" 2>/dev/null) || exit 0
+[ -n "$ORIGIN" ] || { zenity --error --title="AI-OS" --text="Произходът е задължителен (declared origin)." 2>/dev/null; exit 1; }
+
+TITLE=$(zenity --entry --title="AI-OS: заглавие" \
+  --text="Заглавие на артефакта:" \
+  --entry-text="$(basename "$FILE")" 2>/dev/null) || TITLE="$(basename "$FILE")"
+[ -n "$TITLE" ] || TITLE="$(basename "$FILE")"
+
+OUT=$("$RECORD" "$ANS" "$TITLE" "$ORIGIN" "$FILE" 2>&1) || true
+
+if echo "$OUT" | grep -q '^recorded:'; then
+  zenity --info --title="AI-OS" --text="Артефактът е записан в веригата.
+
+$OUT" 2>/dev/null
+else
+  # fail-closed denial or error — show it; the attempt is already in rejections.log
+  zenity --warning --title="AI-OS" --text="Записът е ОТКАЗАН.
+
+$OUT" 2>/dev/null
+  exit 1
+fi

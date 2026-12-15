@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# aios-verify — recompute the whole hash chain and compare to state.json head.
+set -euo pipefail
+AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
+CHAIN="$AIOS_DIR/chain"
+STATE="$CHAIN/state.json"
+[ -f "$STATE" ] || { echo "no chain state — nothing to verify"; exit 1; }
+
+PREV="GENESIS"; SEQ=0; FAIL=0
+for f in $(ls "$CHAIN" | grep -E '^[0-9]+-[0-9a-f]{12}\.json$' | sort -t- -k1 -n); do
+  SEQ=$((SEQ+1))
+  BODY=$(jq -c 'del(.hash)' "$CHAIN/$f")
+  H=$(printf '%s' "$BODY" | sha256sum | cut -d' ' -f1)
+  STORED=$(jq -r .hash "$CHAIN/$f")
+  FILESEQ=$(jq -r .seq "$CHAIN/$f")
+  FILEPREV=$(jq -r .prev_hash "$CHAIN/$f")
+  if [ "$H" != "$STORED" ]; then echo "FAIL: $f content hash mismatch"; FAIL=1; fi
+  if [ "$FILESEQ" != "$SEQ" ]; then echo "FAIL: $f seq out of order (want $SEQ)"; FAIL=1; fi
+  if [ "$FILEPREV" != "$PREV" ]; then echo "FAIL: $f prev_hash mismatch (want $PREV)"; FAIL=1; fi
+  PREV="$H"
+done
+
+HEAD=$(jq -r .head "$STATE")
+if [ "$PREV" != "$HEAD" ]; then echo "FAIL: head mismatch (chain=$PREV state=$HEAD)"; FAIL=1; fi
+
+if [ "$FAIL" = 0 ]; then echo "OK: chain verified, $SEQ artifact(s), head=${PREV:0:12}"; else exit 1; fi

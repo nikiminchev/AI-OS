@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# aios-dialog — record one conversational exchange (human turn + AI answer +
+# model identity) as an AI-OS artifact, per the conversational-history spec.
+#
+# Usage:
+#   aios-dialog <type a|b> <human-turn-file> <ai-answer-file> <model-identity> [title]
+#   echo "въпрос" | aios-dialog b - answer.txt "Vibe / GLM-5.3"
+#
+# The artifact content is a JSON object (stored as text, inline if it fits):
+#   { human_turn, ai_answer, model, recorded_at }
+set -euo pipefail
+AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
+RECORD="$AIOS_DIR/aios-record"
+
+die() { echo "aios-dialog: $*" >&2; exit 1; }
+
+TYPE="${1:-}"; HUMAN="${2:-}"; AI_ANS="${3:-}"; MODEL="${4:-}"; TITLE="${5:-}"
+[ -n "$TYPE" ] && [ -n "$HUMAN" ] && [ -n "$AI_ANS" ] && [ -n "$MODEL" ] \
+  || die "usage: aios-dialog <a|b> <human-turn-file|-> <ai-answer-file> <model-identity> [title]"
+case "$TYPE" in a|b) ;; *) die "type must be a or b" ;; esac
+
+[ -x "$RECORD" ] || die "missing $RECORD"
+
+readf() { if [ "$1" = "-" ]; then cat; else cat "$1"; fi; }
+H=$(readf "$HUMAN"); A=$(readf "$AI_ANS")
+[ -n "$H" ] || die "empty human turn"
+[ -n "$A" ] || die "empty AI answer"
+
+[ -n "$TITLE" ] || TITLE="dialog: ${H%%$'\n'*}"
+[ "$TITLE" = "dialog: " ] && TITLE="dialog (untitled)"
+
+DIALOG=$(jq -cn --arg h "$H" --arg a "$A" --arg m "$MODEL" --arg at "$(date -u +%FT%TZ)" \
+  '{human_turn:$h,ai_answer:$a,model:$m,recorded_at:$at}')
+
+printf '%s' "$DIALOG" | "$RECORD" "$TYPE" "$TITLE" "$MODEL" -

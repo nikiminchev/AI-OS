@@ -1,5 +1,18 @@
 # Changelog / История
 
+## 0.3.0 — 2026-12-15
+
+- First executable component: the versioned chain prototype with typed gates (`prototype/`). / Първи изпълним компонент: прототип на версионната верига с типизирани портове (`prototype/`).
+- `aios-record`: typed entry gate (a public, b personal, c ambiguous = denied, fail-closed); hash-chained artifacts (prev_hash + sha256 of canonical JSON); inline content for small clean UTF-8 text; blob storage (SHA-256-referenced) for large or binary content; GPG encryption of personal (type b) blobs when a key is available; corrupt-state guard. / `aios-record`: типизиран входен порт (a публичен, b личен, c неясен = отказан, fail-closed); хеш-верижни артефакти; inline съдържание за малък чист текст; blob съхранение за големи или двоични файлове; GPG шифроване на лични blob-ове; защита срещу повредено състояние.
+- `aios-verify`: whole-chain recomputation and tamper detection (seq order, prev_hash, content hash, head). / `aios-verify`: преизчисление на цялата верига и откриване на подмяна.
+- `aios-export`: egress gate — type a free pass; type b only with an explicitly declared existing destination; nonexistent destination always refused; every export logged in a permit log. / `aios-export`: изходен порт — тип a свободно; тип b само с изрично декларирана съществуваща дестинация; всеки износ се записва в лог с разрешения.
+- `aios-get`: artifact retrieval; blobs decrypted and SHA-256-verified against the artifact reference. / `aios-get`: извличане на артефакт; blob-овете се дешифроват и проверяват по SHA-256.
+- `aios-list`: readable chain overview with filters. / `aios-list`: четим преглед на веригата с филтри.
+- `aios-dialog`: conversational artifacts (human turn + AI answer + model identity), per the conversational-history concept. / `aios-dialog`: разговорни артефакти (човешки реплика + отговор на ИИ + идентичност на модела).
+- `aios-thunar-record`: XFCE/Thunar desktop integration with a type-selection dialog; personal (b) is the default, public (a) is a deliberate opt-in. / `aios-thunar-record`: интеграция с XFCE/Thunar с диалог за избор на тип; по подразбиране е личният (b).
+- Verified on Fedora + XFCE by the author. / Проверено на Fedora + XFCE от автора.
+- Copyright dedicated to the European Union (© EU 2026) per the author's declaration of 2026-11-08; code under AGPL-3.0-only, documentation under CC BY-SA 4.0. / Авторските права са посветени на Европейския съюз (© ЕС 2026) съгласно декларацията на автора от 08.11.2026.
+
 ## 0.2.0 — 2026-12-12
 
 - Removed personal identification information from AUTHORS.md for privacy. / Премахнати лични идентификационни данни от AUTHORS.md с цел поверителност.
@@ -22,8 +35,9 @@
 - Distinguished official implementations from independent forks. / Разграничени официални реализации и независими производни версии.
 - No code, completed compliance tests or certification. / Без код, завършени тестове за съответствие или сертификация.
 
-- Added a standalone bilingual filesystem specification before publication; version unchanged. / Добавена самостоятелна двуезична спецификация на файловата система преди публикуване; номерът е непроменен.
+- Added a standalone bilingual filesystem specification before publication; version unchanged. / Добавена самостоятелна двуезична спецификация на файловата система преди публикуване; номерът е непроменен
+.
 
 - Added author attribution and citation metadata before publication; version unchanged. / Добавени авторство и метаданни за цитиране преди публикуване; номерът е непроменен.
 
-- Updated author’s full name and added author-supplied BGid to AUTHORS.md. / Обновено пълното име на автора и добавен предоставеният от него BGid в AUTHORS.md.
+- Updated author's full name and added author-supplied BGid to AUTHORS.md. / Обновено пълното име на автора и добавен предоставеният от него BGid в AUTHORS.md.

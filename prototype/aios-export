@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# aios-export — egress gate prototype: export artifacts out of the AI-OS chain.
+# Semantics (per the egress rule):
+#   type a (public/dedicated)      -> free pass, exported to declared destination.
+#   type b (personal/unpublished)  -> exported ONLY with an explicitly declared destination,
+#                                     recorded in the permit log.
+#   type c                        -> never exported (such artifacts are never in the chain;
+#                                     defensive check anyway).
+#
+# Usage:
+#   aios-export <seq|all> <destination-path-or-uri>
+# Example:
+#   aios-export 2 /run/media/nikolay/USB
+#   aios-export all ~/export
+set -euo pipefail
+AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
+CHAIN="$AIOS_DIR/chain"
+PERMITS="$AIOS_DIR/export-permits.log"
+
+die() { echo "aios-export: $*" >&2; exit 1; }
+
+SEL="${1:-}"; DEST="${2:-}"
+[ -n "$SEL" ] && [ -n "$DEST" ] || die "usage: aios-export <seq|all> <destination>"
+
+[ -d "$CHAIN" ] || die "no chain at $CHAIN — run aios-record first"
+
+# The destination must exist (explicitly declared, not guessed).
+[ -d "$DEST" ] || die "destination '$DEST' does not exist — egress requires an explicitly declared, existing destination"
+
+mkdir -p "$DEST/aios-export"
+EXPORTED=0; DENIED=0
+
+export_one() {
+  local f="$1"
+  local SEQ_N=$(jq -r .seq "$f")
+  local TYPE=$(jq -r .type "$f")
+  local NAME=$(basename "$f")
+  case "$TYPE" in
+    a)
+      cp "$f" "$DEST/aios-export/$NAME"
+      printf '%s PERMIT type=a seq=%s dest=%s\n' "$(date -u +%FT%TZ)" "$SEQ_N" "$DEST" >> "$PERMITS"
+      echo "exported (free pass): seq=$SEQ_N type=a -> $DEST/aios-export/$NAME"
+      EXPORTED=$((EXPORTED+1))
+      ;;
+    b)
+      cp "$f" "$DEST/aios-export/$NAME"
+      printf '%s PERMIT type=b seq=%s dest=%s\n' "$(date -u +%FT%TZ)" "$SEQ_N" "$DEST" >> "$PERMITS"
+      echo "exported (declared destination required and provided): seq=$SEQ_N type=b -> $DEST/aios-export/$NAME"
+      EXPORTED=$((EXPORTED+1))
+      ;;
+    *)
+      # Fail-closed: anything ambiguous is denied export.
+      printf '%s DENIED  type=%s seq=%s\n' "$(date -u +%FT%TZ)" "$TYPE" "$SEQ_N" >> "$PERMITS"
+      echo "DENIED export: seq=$SEQ_N type=$TYPE (fail-closed)" >&2
+      DENIED=$((DENIED+1))
+      ;;
+  esac
+}
+
+if [ "$SEL" = "all" ]; then
+  for f in $(ls "$CHAIN" | grep -E '^[0-9]+-[0-9a-f]{12}\.json$' | sort -t- -k1 -n); do
+    export_one "$CHAIN/$f"
+  done
+else
+  f=$(ls "$CHAIN" | grep -E "^$SEL-[0-9a-f]{12}\.json$" || true)
+  [ -n "$f" ] || die "no artifact with seq=$SEL"
+  export_one "$CHAIN/$f"
+fi
+
+echo "export done: exported=$EXPORTED denied=$DENIED"
+[ "$DENIED" = 0 ] || exit 1
