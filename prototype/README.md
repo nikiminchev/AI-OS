@@ -1,4 +1,4 @@
-# AI-OS prototype (v0.3.1) — versioned filesystem with typed egress gates
+# AI-OS prototype (v0.3.2) — versioned filesystem with typed egress gates
 
 Prototype of FILESYSTEM.md, running as plain userland services (no kernel
 changes). Verified on Fedora + XFCE.
@@ -26,13 +26,40 @@ changes). Verified on Fedora + XFCE.
 ## Install
 
 ```bash
-mkdir -p ~/aios && cp aios-* ~/aios/ && chmod +x ~/aios/aios-*
+./install.sh            # installs to ~/aios (or $AIOS_DIR, or pass a directory)
 ~/aios/aios-record a "Genesis artifact" "AI-OS prototype" <<<"Chain starts here."
 ~/aios/aios-verify
 ```
 
+The installer is fail-closed: it checks for `bash`, `jq` and `sha256sum`,
+refuses to run without the seven `aios-*` scripts beside it, creates the
+layout below, and verifies the chain afterwards (or notes a fresh install).
+
 Requires: bash, jq, sha256sum (coreutils); optional: gpg (blob encryption),
 zenity (Thunar integration). On Fedora: `sudo dnf install jq gpg zenity`.
+
+## Optional: a local Mistral model as origin
+
+The chain records a declared origin per artifact. For a fully offline
+environment (the chain's "degraded mode without network"), a local Mistral
+model can serve as the origin of `aios-dialog` answers:
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh   # installs Ollama
+ollama pull mistral                              # downloads the open Mistral model
+ollama run mistral "Answer in one sentence: what is a hash chain?"
+```
+
+Then record the exchange, with the model identity declared as origin:
+
+```bash
+~/aios/aios-dialog a human.txt answer.txt "mistral:7b (local, ollama)" "Local model test"
+```
+
+Note: only open-weight Mistral models (via Ollama, vLLM, llama.cpp or
+github.com/mistralai/mistral-inference) can run locally; hosted models are
+available only through the Mistral API. A local model keeps every byte of the
+exchange on the machine — the cleanest type `b` environment.
 
 ## Multi-operator setup
 

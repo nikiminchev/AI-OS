@@ -1,5 +1,10 @@
 # Changelog / История
 
+## 0.3.2 — 2026-12-15
+
+- `prototype/install.sh`: fail-closed installer for the prototype — checks for bash, jq and sha256sum, refuses to run without the seven `aios-*` scripts, creates the chain/blobs/logs layout, makes scripts executable and verifies the chain afterwards (or notes a fresh install). One command instead of manual copy+chmod. / `prototype/install.sh`: fail-closed инсталатор на прототипа — проверява bash, jq и sha256sum, отказва да тръгне без седемте `aios-*` скрипта, създава структурата chain/blobs/logs, прави скриптовете изпълними и верифицира веригата след това. Една команда вместо ръчно копиране.
+- `prototype/README.md`: optional "local Mistral model as origin" section — an open-weight Mistral model via Ollama can produce `aios-dialog` answers fully offline (declared origin, e.g. `mistral:7b (local, ollama)`); noted that hosted models run only through the Mistral API, and a local model is the cleanest personal (type b) environment. / Секция в `prototype/README.md`: опционален „локален модел Mistral като origin“ — отворен модел през Ollama може да генерира отговори за `aios-dialog` изцяло офлайн с деклариран origin; отбелязано, че хостваните модели работят само през API, а локалният модел е най-чистата лична (тип b) среда.
+
 ## 0.3.1 — 2026-12-15
 
 - `aios-get` fix: removed `--batch` from the GPG decrypt invocation. `--batch` suppresses passphrase prompts entirely, so encrypted (type b) blobs could not be decrypted with a passphrase-protected key when the passphrase was not already cached by gpg-agent. Decryption now stops and asks for the passphrase when needed, which is the correct fail-closed behavior. / Фикс в `aios-get`: премахнат `--batch` от извикването за GPG дешифроване. `--batch` подтиска изцяло запитването за парола, така че шифровани (тип b) blob-ове не можеха да се дешифроват с ключ, защитен с парола, когато паролата не е вече кеширана от gpg-agent. Дешифроването сега спира и пита за парола при нужда — коректно fail-closed поведение.
