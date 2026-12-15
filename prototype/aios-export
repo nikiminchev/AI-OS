@@ -7,28 +7,79 @@
 #   type c                        -> never exported (such artifacts are never in the chain;
 #                                     defensive check anyway).
 #
+# Blob policy (v0.3.5): exports are self-contained (artifact JSON + referenced blob).
+#   Default: blobs are copied AS STORED — an encrypted type b blob leaves as ciphertext
+#   (.gpg). Decryption never happens at the gate by default.
+#   --decrypt: explicit opt-in, type b only. Requires an interactive terminal (refused
+#   otherwise — fail-closed), asks for the passphrase (no --batch), verifies the
+#   decrypted content against the artifact's SHA-256 reference, and logs a separate
+#   DECRYPT line in the permit log (the audit history shows the artifact left readable).
+#
 # Usage:
-#   aios-export <seq|all> <destination-path-or-uri>
+#   aios-export [--decrypt] <seq|all> <destination-path-or-uri>
 # Example:
 #   aios-export 2 /run/media/nikolay/USB
+#   aios-export --decrypt 2 /run/media/nikolay/USB
 #   aios-export all ~/export
 set -euo pipefail
 AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
 CHAIN="$AIOS_DIR/chain"
+BLOBS="$AIOS_DIR/blobs"
 PERMITS="$AIOS_DIR/export-permits.log"
 
 die() { echo "aios-export: $*" >&2; exit 1; }
 
+DECRYPT=0
+if [ "${1:-}" = "--decrypt" ]; then DECRYPT=1; shift; fi
 SEL="${1:-}"; DEST="${2:-}"
-[ -n "$SEL" ] && [ -n "$DEST" ] || die "usage: aios-export <seq|all> <destination>"
+[ -n "$SEL" ] && [ -n "$DEST" ] || die "usage: aios-export [--decrypt] <seq|all> <destination>"
 
 [ -d "$CHAIN" ] || die "no chain at $CHAIN — run aios-record first"
 
 # The destination must exist (explicitly declared, not guessed).
 [ -d "$DEST" ] || die "destination '$DEST' does not exist — egress requires an explicitly declared, existing destination"
 
+# Fail-closed: decryption on export is an interactive, deliberate act.
+if [ "$DECRYPT" = 1 ] && [ ! -t 0 ]; then
+  die "--decrypt requires an interactive terminal — decryption on export must be a deliberate act, never scripted"
+fi
+
 mkdir -p "$DEST/aios-export"
 EXPORTED=0; DENIED=0
+
+# Copy (or decrypt) the artifact's referenced blob, if any. Returns 0/1 via $DECRYPTED.
+blob_one() {
+  local f="$1" TYPE="$2" SEQ_N="$3"
+  local SHA ENC SRC OUT SUM
+  DECRYPTED=0
+  SHA="$(jq -r 'if .blob then .blob.sha256 else empty end' "$f")"
+  [ -n "$SHA" ] || return 0
+  if [ -f "$BLOBS/$SHA.gpg" ]; then
+    SRC="$BLOBS/$SHA.gpg"; ENC=1
+  elif [ -f "$BLOBS/$SHA" ]; then
+    SRC="$BLOBS/$SHA"; ENC=0
+  else
+    echo "aios-export: WARNING: blob $SHA for seq=$SEQ_N not found in blob store — JSON exported without blob" >&2
+    return 0
+  fi
+
+  if [ "$ENC" = 1 ] && [ "$DECRYPT" = 1 ]; then
+    if [ "$TYPE" != "b" ]; then
+      echo "aios-export: refusing --decrypt for seq=$SEQ_N (type=$TYPE): decryption opt-in applies to type b only" >&2
+      DENIED=$((DENIED+1))
+      return 1
+    fi
+    OUT="$DEST/aios-export/$SHA"
+    # No --batch: asks for the passphrase when not cached (correct fail-closed behavior).
+    gpg --yes --decrypt -o "$OUT" "$SRC"
+    SUM="$(sha256sum "$OUT" | awk '{print $1}')"
+    [ "$SUM" = "$SHA" ] || { rm -f "$OUT"; echo "aios-export: decrypted blob for seq=$SEQ_N does not match the artifact SHA-256 reference — removed, export failed" >&2; DENIED=$((DENIED+1)); return 1; }
+    DECRYPTED=1
+  else
+    cp "$SRC" "$DEST/aios-export/$(basename "$SRC")"
+  fi
+  return 0
+}
 
 export_one() {
   local f="$1"
@@ -39,13 +90,20 @@ export_one() {
     a)
       cp "$f" "$DEST/aios-export/$NAME"
       printf '%s PERMIT type=a seq=%s dest=%s\n' "$(date -u +%FT%TZ)" "$SEQ_N" "$DEST" >> "$PERMITS"
+      blob_one "$f" "$TYPE" "$SEQ_N" || true
       echo "exported (free pass): seq=$SEQ_N type=a -> $DEST/aios-export/$NAME"
       EXPORTED=$((EXPORTED+1))
       ;;
     b)
       cp "$f" "$DEST/aios-export/$NAME"
       printf '%s PERMIT type=b seq=%s dest=%s\n' "$(date -u +%FT%TZ)" "$SEQ_N" "$DEST" >> "$PERMITS"
-      echo "exported (declared destination required and provided): seq=$SEQ_N type=b -> $DEST/aios-export/$NAME"
+      blob_one "$f" "$TYPE" "$SEQ_N" || true
+      if [ "${DECRYPTED:-0}" = 1 ]; then
+        printf '%s DECRYPT type=b seq=%s dest=%s blob=%s (exported in plaintext on explicit --decrypt)\n' "$(date -u +%FT%TZ)" "$SEQ_N" "$DEST" "$(jq -r 'if .blob then .blob.sha256 else empty end' "$f")" >> "$PERMITS"
+        echo "exported (declared destination; blob DECRYPTED on explicit --decrypt): seq=$SEQ_N type=b -> $DEST/aios-export/$NAME"
+      else
+        echo "exported (declared destination required and provided): seq=$SEQ_N type=b -> $DEST/aios-export/$NAME"
+      fi
       EXPORTED=$((EXPORTED+1))
       ;;
     *)

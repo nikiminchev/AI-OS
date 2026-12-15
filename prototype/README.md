@@ -1,4 +1,4 @@
-# AI-OS prototype (v0.3.4) — versioned filesystem with typed egress gates
+# AI-OS prototype (v0.3.5) — versioned filesystem with typed egress gates
 
 Prototype of FILESYSTEM.md, running as plain userland services (no kernel
 changes). Verified on Fedora + XFCE.
@@ -12,7 +12,12 @@ changes). Verified on Fedora + XFCE.
   content hash, head) and detects tampering.
 - `aios-export` — egress gate: type `a` free pass; type `b` only with an
   explicitly declared existing destination; a nonexistent destination is
-  always refused; every export is logged in `export-permits.log`.
+  always refused; every export is logged in `export-permits.log`. Exports are
+  self-contained (artifact JSON + referenced blob); blobs leave as stored
+  (encrypted type `b` blobs as ciphertext) unless `--decrypt` is given —
+  an interactive, type-`b`-only opt-in that asks for the passphrase, verifies
+  the plaintext against the artifact's SHA-256 reference and logs a separate
+  DECRYPT line in the permit log.
 - `aios-get` — retrieves an artifact; blobs are decrypted and SHA-256-verified
   against the artifact reference (a substituted blob is refused).
 - `aios-list` — readable chain overview (seq, type, storage, time, origin,
@@ -40,7 +45,8 @@ refuses to run without the seven `aios-*` scripts beside it, creates the
 layout below, and verifies the chain afterwards (or notes a fresh install).
 
 Requires: bash, jq, sha256sum (coreutils); optional: gpg (blob encryption),
-zenity (Thunar integration). On Fedora: `sudo dnf install jq gpg zenity`.
+zenity (Thunar integration). On Fedora: `sudo dnf install jq
+ gpg zenity`.
 
 ## Hardware pre-check (optional)
 
@@ -91,7 +97,8 @@ Several operator accounts can share one chain on the same machine. Points
 learned from the first two-operator deployment:
 
 - **Location.** The chain directory must be writable by every operator.
-  Set the environment override per user, e.g. in `.bashrc`:
+  Set
+ the environment override per user, e.g. in `.bashrc`:
   `export AIOS_DIR=/path/to/aios` (the default is `~/aios`).
 - **Running via sudo.** `sudo` resets the environment (`env_reset` keeps
   `HOME`), so pass the override explicitly:
@@ -138,7 +145,8 @@ losed behavior for interactive use).
 - type `a` (public/dedicated) → recorded, free to replicate.
 - type `b` (personal/unpublished) → recorded locally; blobs optionally
   GPG-encrypted; requires a declared destination on any export.
-- type `c` (ambiguous/undeclared) → **DENIED**, never recorded; the attempt
+- type `c` (amb
+iguous/undeclared) → **DENIED**, never recorded; the attempt
   itself is logged (audit requires the history).
 - Content policy: text ≤ 64 KB, no null bytes, valid UTF-8 → stored inline;
   anything larger or binary → stored as a SHA-256-referenced blob.
@@ -158,7 +166,7 @@ echo "text" | ~/aios/aios-record a "Title" "origin" -
 ~/aios/aios-verify
 ~/aios/aios-list [a|b|seq]
 ~/aios/aios-get <seq> [destination]
-~/aios/aios-export <seq|all> <existing-destination>
+~/aios/aios-export [--decrypt] <seq|all> <existing-destination>
 ~/aios/aios-dialog <a|b> <human-turn-file|-> <ai-answer-file> <model-identity> [title]
 ```
 
