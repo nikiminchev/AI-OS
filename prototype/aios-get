@@ -30,7 +30,7 @@ fi
 
 # blob content
 if [ -f "$BLOBS/$EXPECTED.gpg" ]; then
-  CMD="gpg --batch --yes --decrypt"
+  CMD="gpg --yes --decrypt"
   SRC="$BLOBS/$EXPECTED.gpg"
 elif [ -f "$BLOBS/$EXPECTED" ]; then
   CMD="cat"

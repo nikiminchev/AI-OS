@@ -1,4 +1,4 @@
-# AI-OS prototype (v0.0.1) — versioned filesystem with typed egress gates
+# AI-OS prototype (v0.3.1) — versioned filesystem with typed egress gates
 
 Prototype of FILESYSTEM.md, running as plain userland services (no kernel
 changes). Verified on Fedora + XFCE.
@@ -27,12 +27,35 @@ changes). Verified on Fedora + XFCE.
 
 ```bash
 mkdir -p ~/aios && cp aios-* ~/aios/ && chmod +x ~/aios/aios-*
-~/aios/aios-record a "Genesis artifact" "AI-OS prototype v0.0.1" <<<"Chain starts here."
+~/aios/aios-record a "Genesis artifact" "AI-OS prototype" <<<"Chain starts here."
 ~/aios/aios-verify
 ```
 
 Requires: bash, jq, sha256sum (coreutils); optional: gpg (blob encryption),
 zenity (Thunar integration). On Fedora: `sudo dnf install jq gpg zenity`.
+
+## Multi-operator setup
+
+Several operator accounts can share one chain on the same machine. Points
+learned from the first two-operator deployment:
+
+- **Location.** The chain directory must be writable by every operator.
+  Set the environment override per user, e.g. in `.bashrc`:
+  `export AIOS_DIR=/path/to/aios` (the default is `~/aios`).
+- **Running via sudo.** `sudo` resets the environment (`env_reset` keeps
+  `HOME`), so pass the override explicitly:
+  `sudo env AIOS_DIR=/path/to/aios ~/aios/aios-verify`.
+  Note: `sudo -H` alone is not enough, because the scripts fall back to
+  `$HOME/aios`, not `$HOME`.
+- **GPG.** Each operator should have their own GPG key and keychain.
+  If the chain's type b blobs were encrypted with one operator's key, the
+  other operator needs that key imported (with full-fingerprint ownertrust)
+  to decrypt. If pinentry dialogs do not work in your session environment,
+  add `pinentry-mode loopback` to `~/.gnupg/gpg.conf` and
+  `allow-loopback-pinentry` to `~/.gnupg/gpg-agent.conf`.
+- **Decryption behavior.** `aios-get` deliberately does not run GPG in
+  `--batch` mode: when the passphrase is not cached by gpg-agent, decryption
+  stops and asks for it (correct fail-closed behavior for interactive use).
 
 ## Layout
 

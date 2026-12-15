@@ -1,5 +1,10 @@
 # Changelog / История
 
+## 0.3.1 — 2026-12-15
+
+- `aios-get` fix: removed `--batch` from the GPG decrypt invocation. `--batch` suppresses passphrase prompts entirely, so encrypted (type b) blobs could not be decrypted with a passphrase-protected key when the passphrase was not already cached by gpg-agent. Decryption now stops and asks for the passphrase when needed, which is the correct fail-closed behavior. / Фикс в `aios-get`: премахнат `--batch` от извикването за GPG дешифроване. `--batch` подтиска изцяло запитването за парола, така че шифровани (тип b) blob-ове не можеха да се дешифроват с ключ, защитен с парола, когато паролата не е вече кеширана от gpg-agent. Дешифроването сега спира и пита за парола при нужда — коректно fail-closed поведение.
+- First multi-operator deployment: the prototype now runs with a second operator account on the same machine, with an independent keychain and per-user GPG key; the whole chain was re-verified intact by the second operator. Generic multi-operator setup notes added to `prototype/README.md` (environment, keychain and pinentry considerations — no personal data). / Първо внедряване с няколко оператори: прототипът работи с втори операционен профил на същата машина, с независим ключерин и GPG ключ за потребителя; цялата верига е препроверена от втория оператор. Добавени са общи бележки за настройка с няколко оператори в `prototype/README.md` (среда, ключерин и pinentry — без лични данни).
+
 ## 0.3.0 — 2026-12-15
 
 - First executable component: the versioned chain prototype with typed gates (`prototype/`). / Първи изпълним компонент: прототип на версионната верига с типизирани портове (`prototype/`).
@@ -31,12 +36,11 @@
 
 - Initial documentation release candidate. / Начален кандидат за документална публикация.
 - Recorded the versioned filesystem direction. / Записано направление за версионна файлова система.
-- Recorded approved licensing and ethical governance requirements. / Записани одобрените лицензи и етични изисквания.
+- Recorded approved licensing and ethical governance requirements. / Записани одобрените лицензионни и етични изисквания.
 - Distinguished official implementations from independent forks. / Разграничени официални реализации и независими производни версии.
 - No code, completed compliance tests or certification. / Без код, завършени тестове за съответствие или сертификация.
 
-- Added a standalone bilingual filesystem specification before publication; version unchanged. / Добавена самостоятелна двуезична спецификация на файловата система преди публикуване; номерът е непроменен
-.
+- Added a standalone bilingual filesystem specification before publication; version unchanged. / Добавена самостоятелна двуезична спецификация на файловата система преди публикуване; номерът е непроменен.
 
 - Added author attribution and citation metadata before publication; version unchanged. / Добавени авторство и метаданни за цитиране преди публикуване; номерът е непроменен.
 
