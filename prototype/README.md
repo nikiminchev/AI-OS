@@ -23,6 +23,10 @@ changes). Verified on Fedora + XFCE.
   selection dialog; personal (`b`) is the default, public (`a`) is a
   deliberate opt-in.
 
+- `aios-hw-check` — fail-closed hardware pre-check (CPU incl. AVX, RAM, disk,
+  GPU, Ollama status, prototype dependencies) before install or local-model
+  setup.
+
 ## Install
 
 ```bash
@@ -38,10 +42,28 @@ layout below, and verifies the chain afterwards (or notes a fresh install).
 Requires: bash, jq, sha256sum (coreutils); optional: gpg (blob encryption),
 zenity (Thunar integration). On Fedora: `sudo dnf install jq gpg zenity`.
 
+## Hardware pre-check (optional)
+
+Before installing on older or unknown hardware — especially before setting up
+a local model — check the machine first:
+
+```bash
+./aios-hw-check.sh
+```
+
+Like the rest of the prototype, the check is fail-closed: it prints an explicit
+OK/WARN/FAIL verdict for the CPU (including AVX support, which recent Ollama
+builds require), available RAM versus the model size, free disk space, GPU
+accelerability, Ollama status and the prototype dependencies, and exits
+non-zero when any check fails. A machine without AVX fails the Ollama check
+with a pointer to a CPU-only llama.cpp fallback; the chain itself is
+unaffected — the prototype never needs a model or a network.
+
 ## Optional: a local Mistral model as origin
 
 The chain records a declared origin per artifact. For a fully offline
-environment (the chain's "degraded mode without network"), a local Mistral
+environment (the chain's "degrade
+d mode without network"), a local Mistral
 model can serve as the origin of `aios-dialog` answers:
 
 ```bash
@@ -82,7 +104,8 @@ learned from the first two-operator deployment:
   `allow-loopback-pinentry` to `~/.gnupg/gpg-agent.conf`.
 - **Decryption behavior.** `aios-get` deliberately does not run GPG in
   `--batch` mode: when the passphrase is not cached by gpg-agent, decryption
-  stops and asks for it (correct fail-closed behavior for interactive use).
+  stops and asks for it (correct fail-c
+losed behavior for interactive use).
 
 ## Layout
 
