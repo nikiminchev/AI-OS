@@ -25,7 +25,7 @@ if grep -qm1 '^flags' /proc/cpuinfo 2>/dev/null; then
   elif grep -qs avx /proc/cpuinfo; then
     warn "AVX (not AVX2) — Ollama should run, older path; test after install"
   else
-    bad "No AVX — official Ollama binary likely fails (illegal instruction). Fallback needed: CPU-only llama.cpp build (SSE)"
+    warn "No AVX — older Ollama builds crash (illegal instruction), but current builds have been verified working on a non-AVX CPU (empirical test, Intel Pentium N3540). Test empirically with a small model; fallback if it fails: CPU-only llama.cpp build (SSE)"
   fi
 else
   bad "/proc/cpuinfo not readable — cannot check AVX"

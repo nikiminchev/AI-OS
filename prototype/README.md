@@ -1,4 +1,4 @@
-# AI-OS prototype (v0.3.2) — versioned filesystem with typed egress gates
+# AI-OS prototype (v0.3.4) — versioned filesystem with typed egress gates
 
 Prototype of FILESYSTEM.md, running as plain userland services (no kernel
 changes). Verified on Fedora + XFCE.
@@ -52,12 +52,14 @@ a local model — check the machine first:
 ```
 
 Like the rest of the prototype, the check is fail-closed: it prints an explicit
-OK/WARN/FAIL verdict for the CPU (including AVX support, which recent Ollama
-builds require), available RAM versus the model size, free disk space, GPU
-accelerability, Ollama status and the prototype dependencies, and exits
-non-zero when any check fails. A machine without AVX fails the Ollama check
-with a pointer to a CPU-only llama.cpp fallback; the chain itself is
-unaffected — the prototype never needs a model or a network.
+OK/WARN/FAIL verdict for the CPU, available RAM versus the model size, free
+disk space, GPU accelerability, Ollama status and the prototype dependencies,
+and exits non-zero when any check fails. A machine without AVX gets a warning,
+not a failure: older Ollama builds crash without AVX (illegal instruction),
+but current builds have been verified working on a non-AVX CPU by an
+empirical small-model test, with a CPU-only llama.cpp build as the fallback
+if that test fails. The chain itself is unaffected — the prototype never
+needs a model or a network.
 
 ## Optional: a local Mistral model as origin
 
