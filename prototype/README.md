@@ -1,7 +1,8 @@
 # AI-OS prototype (v0.3.5) — versioned filesystem with typed egress gates
 
 Prototype of FILESYSTEM.md, running as plain userland services (no kernel
-changes). Verified on Fedora + XFCE.
+changes). Verified on Fedora + XFCE. It also runs on an Android phone in
+Termux (no proot, no root) — see [PHONE.md](PHONE.md).
 
 ## Components
 
@@ -40,7 +41,8 @@ changes). Verified on Fedora + XFCE.
 ~/aios/aios-verify
 ```
 
-The installer is fail-closed: it checks for `bash`, `jq` and `sha256sum`,
+The installe
+r is fail-closed: it checks for `bash`, `jq` and `sha256sum`,
 refuses to run without the seven `aios-*` scripts beside it, creates the
 layout below, and verifies the chain afterwards (or notes a fresh install).
 
@@ -88,7 +90,8 @@ Then record the exchange, with the model identity declared as origin:
 
 Note: only open-weight Mistral models (via Ollama, vLLM, llama.cpp or
 github.com/mistralai/mistral-inference) can run locally; hosted models are
-available only through the Mistral API. A local model keeps every byte of the
+available only t
+hrough the Mistral API. A local model keeps every byte of the
 exchange on the machine — the cleanest type `b` environment.
 
 ## Multi-operator setup
@@ -134,7 +137,8 @@ losed behavior for interactive use).
   "content": "... | @blob:<sha256>",
   "blob": { "sha256": "...", "size_bytes": 123, "encrypted": false },
   "origin": "declared-origin (model/person/tool)",
-  "prev_hash": "...",
+  "prev_ha
+sh": "...",
   "hash": "sha256(canonical json without hash field)",
   "recorded_at": "ISO-8601 UTC"
 }
