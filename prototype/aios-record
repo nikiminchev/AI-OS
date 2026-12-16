@@ -3,9 +3,12 @@
 # Usage: aios-record <type a|b|c> <title> <origin> [content-file|- for stdin]
 #
 # Content policy:
-#   - text files up to 64 KB without null bytes, valid UTF-8 -> stored inline.
+#   - type a text up to 64 KB without null bytes, valid UTF-8 -> stored inline.
+#   - type b (personal) is ALWAYS stored as a blob (never inline), so it is
+#     GPG-encrypted whenever a key is available. (v0.3.6: the 2026-12-16 tablet
+#     test found short type b texts were previously recorded as inline plaintext.)
 #   - anything larger or binary -> stored as a blob in ~/aios/blobs/<sha256>.
-#   - type b (personal) blobs are GPG-encrypted when a key is available
+#     Type b blobs are GPG-encrypted when a key is available
 #     (env AIOS_GPG_RECIPIENT or your first secret key); type a stays plaintext.
 set -euo pipefail
 AIOS_DIR="${AIOS_DIR:-$HOME/aios}"
@@ -58,6 +61,13 @@ if [ "$SIZE" -le "$MAX_INLINE" ] \
    && iconv -f UTF-8 -t UTF-8 "$SRC" >/dev/null 2>&1; then
   IS_INLINE=1
 else
+  IS_INLINE=0
+fi
+
+# v0.3.6: personal (type b) content is never stored inline. It always goes to
+# blob storage so it can be GPG-encrypted (empirical finding from the 2026-12-16
+# tablet test: short type b texts were previously recorded as inline plaintext).
+if [ "$TYPE" = "b" ]; then
   IS_INLINE=0
 fi
 
