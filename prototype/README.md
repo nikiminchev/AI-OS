@@ -2,7 +2,7 @@
 
 Prototype of FILESYSTEM.md, running as plain userland services (no kernel
 changes). Verified on Fedora + XFCE. It also runs on an Android phone in
-Termux (no proot, no root) — see [PHONE.md](PHONE.md).
+Termux (no proot, no root) — see [PHONE.md](PHONE.md); for a Fedora-like environment via proot-distro, see [PROOT.md](PROOT.md).
 
 ## Components
 
