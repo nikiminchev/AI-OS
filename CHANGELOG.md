@@ -5,3 +5,56 @@
 - `aios-record`: personal (type b) content is now ALWAYS stored as a blob, never inline. Empirical finding from the fourth/fifth deployment test (Android 14 tablet, Termux + proot Fedora, 2026-12-16): short type b texts (≤64 KB clean UTF-8) were previously stored inline as plaintext in the artifact JSON, so GPG encryption — which applies to blobs — never reached them. A personal record under the inline threshold therefore left the typed gate unencrypted. Fix: type b is forced to blob storage, so it is GPG-encrypted whenever a key is available (with the existing loud warning when no key exists). Type a is unchanged. Existing chains are unaffected; only future records change storage mode. `aios-get`, `aios-list` and `aios-export` already handle blobs regardless of size, so no other script changes. / `aios-record`: личното (тип b) съдържание вече винаги се съхранява като blob, никога inline. Емпирична констатация от теста на четвъртото/петото внедряване (таблет с Android 14, Termux + proot Fedora, 16.12.2026): кратки тип b текстове (≤64 KB чист UTF-8) досега се записваха inline като plaintext в JSON-а на артефакта, така че GPG шифроването — което важи за blob-ове — никога не ги достигаше. Личен запис под прага за inline излизаше от типизирания порт нешифрован. Поправка: тип b се пренасочва принудително към blob съхранение и така се шифрова с GPG винаги когато има ключ (съществуващото гласно предупреждение при липса на ключ остава). Тип a е без промяна. Съществуващите вериги не са засегнати; само бъдещи записи променят режима на съхранение. `aios-get`, `aios-list` и `aios-export` вече обработват blob-ове независимо от размера, затова никой друг скрипт не се променя.
 
 ## 0.3.5 — 2026-12-16
+
+- `aios-export` — type b blob export decryption policy decided and implemented: exports are now self-contained (artifact JSON + referenced blob); by default blobs leave as stored — an encrypted type b blob leaves as ciphertext (.gpg), never decrypted at the gate. New explicit `--decrypt` opt-in: type b only, refused without an interactive terminal (never scriptable), asks for the passphrase (no `--batch`, mirroring aios-get), verifies the decrypted content against the artifact's SHA-256 reference, and logs a separate DECRYPT line in `export-permits.log` so the audit history shows the artifact left readable. Missing blobs warn and export the JSON without the blob; a type mismatch removes the plaintext and fails the export. / Решена и реализирана политиката за дешифроване на тип b blob-ове при износ: износът вече е самодостатъчен (JSON на артефакта + соченият blob); по подразбиране blob-овете излизат както са съхранени — шифрован тип b blob излиза като ciphertext (.gpg), никога не се дешифрова на портата. Ново изрично `--decrypt`: само за тип b, отказва без интерактивен терминал (никога скриптируемо), пита за парола (без `--batch`, като aios-get), проверява дешифрованото съдържание срещу SHA-256 референцията на артефакта и записва отделен DECRYPT ред в `export-permits.log`, така че одитната история показва, че артефактът е излязъл четим. Липсващ blob дава предупреждение и изнася JSON без blob; несъответствие на типа изтрива plaintext-а и проваля износа.
+
+## 0.3.2 — 2026-12-15
+
+- `prototype/install.sh`: fail-closed installer for the prototype — checks for bash, jq and sha256sum, refuses to run without the seven `aios-*` scripts, creates the chain/blobs/logs layout, makes scripts executable and verifies the chain afterwards (or notes a fresh install). One command instead of manual copy+chmod. / `prototype/install.sh`: fail-closed инсталатор на прототипа — проверява bash, jq и sha256sum, отказва да тръгне без седемте `aios-*` скрипта, създава структурата chain/blobs/logs, прави скриптовете изпълними и верифицира веригата след това. Една команда вместо ръчно копиране.
+- `prototype/README.md`: optional "local Mistral model as origin" section — an open-weight Mistral model via Ollama can produce `aios-dialog` answers fully offline (declared origin, e.g. `mistral:7b (local, ollama)`); noted that hosted models run only through the Mistral API, and a local model is the cleanest personal (type b) environment. / Секция в `prototype/README.md`: опционален „локален модел Mistral като origin“ — отворен модел през Ollama може да генерира отговори за `aios-dialog` изцяло офлайн с деклариран origin; отбелязано, че хостваните модели работят само през API, а локалният модел е най-чистата лична (тип b) среда.
+
+## 0.3.1 — 2026-12-15
+
+- `aios-get` fix: removed `--batch` from the GPG decrypt invocation. `--batch` suppresses passphrase prompts entirely, so encrypted (type b) blobs could not be decrypted with a passphrase-protected key when the passphrase was not already cached by gpg-agent. Decryption now stops and asks for the passphrase when needed, which is the correct fail-closed behavior. / Фикс в `aios-get`: премахнат `--batch` от извикването за GPG дешифроване. `--batch` подтиска изцяло запитването за парола, така че шифровани (тип b) blob-ове не можеха да се дешифроват с ключ, защитен с парола, когато паролата не е вече кеширана от gpg-agent. Дешифроването сега спира и пита за парола при нужда — коректно fail-closed поведение.
+- First multi-operator deployment: the prototype now runs with a second operator account on the same machine, with an independent keychain and per-user GPG key; the whole chain was re-verified intact by the second operator. Generic multi-operator setup notes added to `prototype/README.md` (environment, keychain and pinentry considerations — no personal data). / Първо внедряване с няколко оператори: прототипът работи с втори операционен профил на същата машина, с независим ключерин и GPG ключ за потребителя; цялата верига е препроверена от втория оператор. Добавени са общи бележки за настройка с няколко оператора в `prototype/README.md` (среда, ключерин и pinentry — без лични данни).
+
+## 0.3.0 — 2026-12-15
+
+- First executable component: the versioned chain prototype with typed gates (`prototype/`). / Първи изпълним компонент: прототип на версионната верига с типизирани портове (`prototype/`).
+- `aios-record`: typed entry gate (a public, b personal, c ambiguous = denied, fail-closed); hash-chained artifacts (prev_hash + sha256 of canonical JSON); inline content for small clean UTF-8 text; blob storage (SHA-256-referenced) for large or binary content; GPG encryption of personal (type b) blobs when a key is available; corrupt-state guard. / `aios-record`: типизиран входен порт (a публичен, b личен, c неясен = отказан, fail-closed); хеш-верижни артефакти; inline съдържание за малък чист текст; blob съхранение за големи или двоични файлове; GPG шифроване на лични blob-ове; защита срещу повредено състояние.
+- `aios-verify`: whole-chain recomputation and tamper detection (seq order, prev_hash, content hash, head). / `aios-verify`: преизчисление на цялата верига и откриване на подмяна.
+- `aios-export`: egress gate — type a free pass; type b only with an explicitly declared existing destination; nonexistent destination always refused; every export logged in a permit log. / `aios-export`: изходен порт — тип a свободно; тип b само с изрично декларирана съществуваща дестинация; всеки износ се записва в лог с разрешения.
+- `aios-get`: artifact retrieval; blobs decrypted and SHA-256-verified against the artifact reference. / `aios-get`: извличане на артефакт; blob-овете се дешифроват и проверяват по SHA-256.
+- `aios-list`: readable chain overview with filters. / `aios-list`: четим преглед на веригата с филтри.
+- `aios-dialog`: conversational artifacts (human turn + AI answer + model identity), per the conversational-history concept. / `aios-dialog`: разговорни артефакти (човешки реплика + отговор на ИИ + идентичност на модела).
+- `aios-thunar-record`: XFCE/Thunar desktop integration with a type-selection dialog; personal (b) is the default, public (a) is a deliberate opt-in. / `aios-thunar-record`: интеграция с XFCE/Thunar с диалог за избор на тип; по подразбиране е личният (b).
+- Verified on Fedora + XFCE by the author. / Проверено на Fedora + XFCE от автора.
+- Copyright dedicated to the European Union (© EU 2026) per the author's declaration of 2026-11-08; code under AGPL-3.0-only, documentation under CC BY-SA 4.0. / Авторските права са посветени на Европейския съюз (© ЕС 2026) съгласно декларацията на автора от 08.11.2026.
+
+## 0.2.0 — 2026-12-12
+
+- Removed personal identification information from AUTHORS.md for privacy. / Премахнати лични идентификационни данни от AUTHORS.md с цел поверителност.
+
+- Extended versioned filesystem architecture. / Разширена архитектура на версионната файлова система.
+- Separated evaluation, modification and presentation histories and ordering. / Разграничени оценяване, изменения и ред на представяне.
+- Added persistent resource identity and versioned evaluation policies. / Добавени постоянна идентичност на ресурсите и версионни политики за оценяване.
+- Added verified archival deletion. / Добавено изтриване чрез проверено архивиране.
+- Added independence from operating-system multitasking. / Добавена независимост от многозадачността на ОС.
+- Added general compliance criterion. / Добавен общ критерий за съответствие.
+- Preserved licensing and ethical governance requirements. / Запазени лицензионните и етичните изисквания.
+- Distinguished the previous Zenodo publication from the current GitHub version. / Разграничена предходната публикация в Zenodo от текущата версия в GitHub.
+- No implementation or completed validation. / Без реализация или завършено валидиране.
+
+## 0.1.0 — 2026-12-11
+
+- Initial documentation release candidate. / Начален кандидат за документална публикация.
+- Recorded the versioned filesystem direction. / Записано направление за версионна файлова система.
+- Recorded approved licensing and ethical governance requirements. / Записани одобрените лицензионни и етични изисквания.
+- Distinguished official implementations from independent forks. / Разграничени официални реализации и независими производни версии.
+- No code, completed compliance tests or certification. / Без код, завършени тестове за съответствие или сертификация.
+
+- Added a standalone bilingual filesystem specification before publication; version unchanged. / Добавена самостоятелна двуезична спецификация на файловата система преди публикуване; номерът е непроменен.
+
+- Added author attribution and citation metadata before publication; version unchanged. / Добавено авторство и метаданни за цитиране преди публикуване; номерът е непроменен.
+
+- Updated author's full name and added author-supplied BGid to AUTHORS.md. / Обновено пълното име на автора и добавен предоставеният от него BGid в AUTHORS.md.
