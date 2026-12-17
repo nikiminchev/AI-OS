@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# llm-menu — interactive local LLM menu: pick a model, llama-server starts in the
-# background, and a multi-turn terminal chat follows through the OpenAI-compatible
-# API (curl + jq). Conversation history persists in $LLM_HISTORY (default
-# ~/.llm-history.json); on start you can continue the previous conversation or
-# start fresh. Works on Fedora/Linux and in Termux (Android).
+# llm-menu — interactive local LLM menu (portable: Fedora/Linux, Termux/Android).
+# Options: start a local model, chat with another device on the LAN (OpenAI-compatible
+# endpoint), or open Le Chat in a browser. Conversation history persists in $LLM_HISTORY
+# (default ~/.llm-history.json) with a continue-or-fresh choice at chat start.
 # Copyright: same terms as the repository (code AGPL-3.0-only, © EU 2026).
 
 MODELS_DIR="${MODELS_DIR:-$HOME/models}"
 PORT="${LLM_PORT:-8080}"
 HISTORY="${LLM_HISTORY:-$HOME/.llm-history.json}"
+REMOTE_FILE="$HOME/.llm-remote"
+BROWSER_FILE="$HOME/.llm-browser"
 
 chat() {
     BASE="$1"; NAME="$2"
@@ -24,7 +25,7 @@ chat() {
         read -r -p "You: " MSG
         [ -z "$MSG" ] && break
         jq --arg m "$MSG" '. += [{"role":"user","content":$m}]' "$HISTORY" > "$HISTORY.tmp" && mv "$HISTORY.tmp" "$HISTORY"
-        RESP=$(curl -s "$BASE/v1/chat/completions" -H "Content-Type: application/json" \
+        RESP=$(curl -s --max-time 120 "$BASE/v1/chat/completions" -H "Content-Type: application/json" \
           -d "{\"model\":\"local\",\"messages\":$(jq -c '.' "$HISTORY"),\"max_tokens\":300}" \
           | jq -r '.choices[0].message.content')
         echo "$RESP"; echo
@@ -32,31 +33,88 @@ chat() {
     done
 }
 
+stop_local_server() {
+    pkill llama-server 2>/dev/null && echo "llama-server stopped." || true
+}
+
+start_local() {
+    if curl -s --max-time 2 "http://127.0.0.1:$PORT/health" | grep -q '"ok"'; then
+        echo "A server is already answering on port $PORT."
+        read -r -p "Chat with it without starting a new one? [Y/n]: " u
+        [ "$u" = "n" ] || { chat "http://127.0.0.1:$PORT" "already-running server"; return; }
+        read -r -p "Stop it first? [Y/n]: " s
+        [ "$s" = "n" ] && return
+        stop_local_server
+        sleep 1
+    fi
+    mapfile -t MODELS < <(ls -1 "$MODELS_DIR"/*.gguf 2>/dev/null)
+    if [ ${#MODELS[@]} -eq 0 ]; then echo "No models in $MODELS_DIR."; return; fi
+    echo "Available models:"
+    for i in "${!MODELS[@]}"; do echo "  $((i+1))) $(basename "${MODELS[$i]}")"; done
+    read -r -p "Number: " n
+    MODEL="${MODELS[$((n-1))]}"
+    [ -z "$MODEL" ] && { echo "Invalid choice."; return; }
+    echo "Starting llama-server on 0.0.0.0:$PORT ..."
+    llama-server -m "$MODEL" -c 4096 --host 0.0.0.0 --port "$PORT" &
+    for i in $(seq 1 120); do
+        curl -s "http://127.0.0.1:$PORT/health" | grep -q '"ok"' && break
+        sleep 1
+    done
+    chat "http://127.0.0.1:$PORT" "$(basename "$MODEL")"
+    stop_local_server
+}
+
+chat_remote() {
+    if [ -s "$REMOTE_FILE" ]; then
+        LAST=$(cat "$REMOTE_FILE")
+        echo "Last used: $LAST"
+        read -r -p "Host[:port] (Enter = $LAST): " h
+        [ -z "$h" ] && h="$LAST"
+    else
+        read -r -p "Host[:port] of the other device: " h
+    fi
+    [ -z "$h" ] && { echo "No host."; return; }
+    echo "$h" > "$REMOTE_FILE"
+    BASE="http://$h"
+    case "$h" in *:*) ;; *) BASE="$BASE:$PORT";; esac
+    if ! curl -s --max-time 3 "$BASE/health" | grep -q '"ok"'; then
+        echo "No server answering at $BASE. Start llm-start on the other device first."
+        return
+    fi
+    chat "$BASE" "$h"
+}
+
+open_lechat() {
+    URL="https://chat.mistral.ai"
+    B=""
+    [ -s "$BROWSER_FILE" ] && B=$(cat "$BROWSER_FILE")
+    if [ -z "$B" ]; then
+        if command -v xdg-open >/dev/null 2>&1; then B="xdg"
+        elif command -v termux-open-url >/dev/null 2>&1; then B="termux"
+        else echo "No browser opener found (xdg-open / termux-open-url)."; return; fi
+    fi
+    case "$B" in
+        xdg)    xdg-open "$URL" >/dev/null 2>&1 && echo "Opened with xdg-open." || echo "xdg-open failed." ;;
+        termux) termux-open-url "$URL" && echo "Sent to Android browser." || echo "termux-open-url failed (old Termux app?)." ;;
+        *) echo "Unknown opener in $BROWSER_FILE: $B"; rm -f "$BROWSER_FILE" ;;
+    esac
+    echo "$B" > "$BROWSER_FILE"
+}
+
 while :; do
     echo
     echo "=== LLM menu ($HOSTNAME) ==="
     echo "  1) Start a local model (llama-server on port $PORT)"
+    echo "  2) Chat with another device on the LAN"
+    echo "  3) Open Le Chat in a browser"
     echo "  0) Exit"
     read -r -p "Choice: " opt
     case "$opt" in
-    1)
-        mapfile -t MODELS < <(ls -1 "$MODELS_DIR"/*.gguf 2>/dev/null)
-        if [ ${#MODELS[@]} -eq 0 ]; then echo "No models in $MODELS_DIR."; continue; fi
-        echo "Available models:"
-        for i in "${!MODELS[@]}"; do echo "  $((i+1))) $(basename "${MODELS[$i]}")"; done
-        read -r -p "Number: " n
-        MODEL="${MODELS[$((n-1))]}"
-        [ -z "$MODEL" ] && continue
-        echo "Starting llama-server on 0.0.0.0:$PORT ..."
-        llama-server -m "$MODEL" -c 4096 --host 0.0.0.0 --port "$PORT" &
-        SERVER_PID=$!
-        for i in $(seq 1 120); do
-            curl -s "http://127.0.0.1:$PORT/health" | grep -q '"ok"' && break
-            sleep 1
-        done
-        chat "http://127.0.0.1:$PORT" "$(basename "$MODEL")"
-        kill "$SERVER_PID" 2>/dev/null
-        ;;
+    1) start_local ;;
+    2) chat_remote ;;
+    3) open_lechat ;;
     0) break ;;
+    *) echo "Invalid choice." ;;
     esac
 done
+stop_local_server
