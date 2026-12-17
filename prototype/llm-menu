@@ -1,25 +1,34 @@
 #!/usr/bin/env bash
-# llm-menu — interactive local LLM menu (terminal chat with history).
-# Works on Fedora/Linux and in Termux (Android); requires llama.cpp's llama-server
-# and jq in PATH, GGUF models in ~/models/.
+# llm-menu — interactive local LLM menu: pick a model, llama-server starts in the
+# background, and a multi-turn terminal chat follows through the OpenAI-compatible
+# API (curl + jq). Conversation history persists in $LLM_HISTORY (default
+# ~/.llm-history.json); on start you can continue the previous conversation or
+# start fresh. Works on Fedora/Linux and in Termux (Android).
 # Copyright: same terms as the repository (code AGPL-3.0-only, © EU 2026).
 
 MODELS_DIR="${MODELS_DIR:-$HOME/models}"
 PORT="${LLM_PORT:-8080}"
+HISTORY="${LLM_HISTORY:-$HOME/.llm-history.json}"
 
 chat() {
     BASE="$1"; NAME="$2"
+    if [ -s "$HISTORY" ]; then
+        echo "Previous history found ($(jq 'length' "$HISTORY") messages)."
+        read -r -p "Continue it? [y/N]: " c
+        [ "$c" = "y" ] || echo '[]' > "$HISTORY"
+    else
+        echo '[]' > "$HISTORY"
+    fi
     echo "Chat with $NAME (empty line = exit)"
-    HIST=""
     while :; do
         read -r -p "You: " MSG
         [ -z "$MSG" ] && break
-        HIST="$HIST{\"role\":\"user\",\"content\":\"$MSG\"},"
+        jq --arg m "$MSG" '. += [{"role":"user","content":$m}]' "$HISTORY" > "$HISTORY.tmp" && mv "$HISTORY.tmp" "$HISTORY"
         RESP=$(curl -s "$BASE/v1/chat/completions" -H "Content-Type: application/json" \
-          -d "{\"model\":\"local\",\"messages\":[$HIST],\"max_tokens\":300}" \
+          -d "{\"model\":\"local\",\"messages\":$(jq -c '.' "$HISTORY"),\"max_tokens\":300}" \
           | jq -r '.choices[0].message.content')
         echo "$RESP"; echo
-        HIST="$HIST{\"role\":\"assistant\",\"content\":\"${RESP//\"/\\\"}\"},"
+        jq --arg r "$RESP" '. += [{"role":"assistant","content":$r}]' "$HISTORY" > "$HISTORY.tmp" && mv "$HISTORY.tmp" "$HISTORY"
     done
 }
 
