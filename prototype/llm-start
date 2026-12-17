@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# llm-start — direct starter for a local llama.cpp server (companion to llm-menu).
+# Works on Fedora/Linux and in Termux (Android); requires llama.cpp's llama-server
+# in PATH (dnf install llama-cpp / pkg install llama-cpp) and GGUF models in ~/models/.
+# Copyright: same terms as the repository (code AGPL-3.0-only, © EU 2026).
+
+MODELS_DIR="${MODELS_DIR:-$HOME/models}"
+DEFAULT="${LLM_DEFAULT:-qwen2.5-3b-instruct-q4_k_m.gguf}"
+PORT="${LLM_PORT:-8080}"
+
+usage() {
+    cat << 'USAGE'
+Usage: llm-start [model|-l|--help|--usage] [extra llama-server args]
+  llm-start            default model (Qwen2.5-3B)
+  llm-start -l         list available models
+  llm-start qwen       model by substring
+  llm-start -c 2048    extra args are passed to llama-server
+  stop                 Ctrl+C stops the server
+  --help / --usage     this help
+USAGE
+}
+
+case "$1" in
+    -h|--help|--usage) usage; exit 0 ;;
+    -l) ls -1 "$MODELS_DIR"/*.gguf 2>/dev/null | xargs -n1 basename; exit 0 ;;
+esac
+
+if [ -n "$1" ] && [ "$1" != "-"* ]; then
+    if [ -f "$1" ]; then MODEL="$1"
+    elif [ -f "$MODELS_DIR/$1" ]; then MODEL="$MODELS_DIR/$1"
+    else
+        HIT=$(ls "$MODELS_DIR"/*"$1"*.gguf 2>/dev/null | head -1)
+        [ -z "$HIT" ] && { echo "No model matching '$1'. See: llm-start -l"; exit 1; }
+        MODEL="$HIT"
+    fi
+    shift
+else
+    MODEL="$MODELS_DIR/$DEFAULT"
+fi
+
+[ -f "$MODEL" ] || { echo "No models in $MODELS_DIR. Download a GGUF there first."; exit 1; }
+
+echo ">> $(basename "$MODEL") on port $PORT..."
+exec llama-server -m "$MODEL" -c 4096 --host 0.0.0.0 --port "$PORT" "$@"
