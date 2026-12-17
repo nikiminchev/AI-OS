@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# llm-menu — interactive local LLM menu (terminal chat with history).
+# Works on Fedora/Linux and in Termux (Android); requires llama.cpp's llama-server
+# and jq in PATH, GGUF models in ~/models/.
+# Copyright: same terms as the repository (code AGPL-3.0-only, © EU 2026).
+
+MODELS_DIR="${MODELS_DIR:-$HOME/models}"
+PORT="${LLM_PORT:-8080}"
+
+chat() {
+    BASE="$1"; NAME="$2"
+    echo "Chat with $NAME (empty line = exit)"
+    HIST=""
+    while :; do
+        read -r -p "You: " MSG
+        [ -z "$MSG" ] && break
+        HIST="$HIST{\"role\":\"user\",\"content\":\"$MSG\"},"
+        RESP=$(curl -s "$BASE/v1/chat/completions" -H "Content-Type: application/json" \
+          -d "{\"model\":\"local\",\"messages\":[$HIST],\"max_tokens\":300}" \
+          | jq -r '.choices[0].message.content')
+        echo "$RESP"; echo
+        HIST="$HIST{\"role\":\"assistant\",\"content\":\"${RESP//\"/\\\"}\"},"
+    done
+}
+
+while :; do
+    echo
+    echo "=== LLM menu ($HOSTNAME) ==="
+    echo "  1) Start a local model (llama-server on port $PORT)"
+    echo "  0) Exit"
+    read -r -p "Choice: " opt
+    case "$opt" in
+    1)
+        mapfile -t MODELS < <(ls -1 "$MODELS_DIR"/*.gguf 2>/dev/null)
+        if [ ${#MODELS[@]} -eq 0 ]; then echo "No models in $MODELS_DIR."; continue; fi
+        echo "Available models:"
+        for i in "${!MODELS[@]}"; do echo "  $((i+1))) $(basename "${MODELS[$i]}")"; done
+        read -r -p "Number: " n
+        MODEL="${MODELS[$((n-1))]}"
+        [ -z "$MODEL" ] && continue
+        echo "Starting llama-server on 0.0.0.0:$PORT ..."
+        llama-server -m "$MODEL" -c 4096 --host 0.0.0.0 --port "$PORT" &
+        SERVER_PID=$!
+        for i in $(seq 1 120); do
+            curl -s "http://127.0.0.1:$PORT/health" | grep -q '"ok"' && break
+            sleep 1
+        done
+        chat "http://127.0.0.1:$PORT" "$(basename "$MODEL")"
+        kill "$SERVER_PID" 2>/dev/null
+        ;;
+    0) break ;;
+    esac
+done
