@@ -10,6 +10,7 @@ PORT="${LLM_PORT:-8080}"
 HISTORY="${LLM_HISTORY:-$HOME/.llm-history.json}"
 REMOTE_FILE="$HOME/.llm-remote"
 BROWSER_FILE="$HOME/.llm-browser"
+SERVER_LOG="${LLM_SERVER_LOG:-$HOME/llm-server.log}"
 
 chat() {
     BASE="$1"; NAME="$2"
@@ -52,10 +53,11 @@ start_local() {
     echo "Available models:"
     for i in "${!MODELS[@]}"; do echo "  $((i+1))) $(basename "${MODELS[$i]}")"; done
     read -r -p "Number: " n
+    case "$n" in ''|*[!0-9]*) echo "Invalid choice."; return;; esac
+    [ "$n" -ge 1 ] && [ "$n" -le "${#MODELS[@]}" ] || { echo "Invalid choice."; return; }
     MODEL="${MODELS[$((n-1))]}"
-    [ -z "$MODEL" ] && { echo "Invalid choice."; return; }
-    echo "Starting llama-server on 0.0.0.0:$PORT ..."
-    llama-server -m "$MODEL" -c 4096 --host 0.0.0.0 --port "$PORT" &
+    echo "Starting llama-server on 0.0.0.0:$PORT (log: $SERVER_LOG) ..."
+    llama-server -m "$MODEL" -c 4096 --host 0.0.0.0 --port "$PORT" > "$SERVER_LOG" 2>&1 &
     for i in $(seq 1 120); do
         curl -s "http://127.0.0.1:$PORT/health" | grep -q '"ok"' && break
         sleep 1
